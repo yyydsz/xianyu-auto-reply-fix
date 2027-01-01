@@ -1,69 +1,71 @@
-/* 关于页 - 支持作者卡片 */
+/* 关于页 - 支持作者卡片（极简扁平） */
 
 .about-donate-card {
-    max-width: 760px;
+    max-width: 580px;
     margin: 0 auto;
     text-align: center;
     background: var(--card-bg);
     border: 1px solid var(--border-color);
-    border-radius: 12px;
-    padding: 2rem 1.5rem;
-    box-shadow: var(--shadow-sm);
+    border-radius: var(--radius-lg);
+    padding: 1.4rem 1.25rem;
+    box-shadow: none;
 }
 
 .about-donate-title {
-    font-size: 1rem;
+    font-size: 0.94rem;
     font-weight: 600;
     color: var(--text-color);
-    margin: 0 0 1.25rem;
+    margin: 0 0 1rem;
 }
 
 .about-donate-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 2rem;
-    align-items: stretch;
+    gap: 1.25rem;
+    align-items: center;
 }
 
 .about-donate-item {
     display: flex;
     justify-content: center;
     align-items: center;
-    min-height: 360px;
+    min-height: auto;
+    padding: 0.5rem;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
 }
 
 .about-donate-img {
     width: 100%;
-    max-width: 300px;
-    max-height: 360px;
+    max-width: 230px;
+    max-height: 280px;
     object-fit: contain;
     object-position: center;
-    border-radius: 10px;
+    border-radius: var(--radius-sm);
     display: block;
     margin: 0 auto;
 }
 
 .about-donate-sub {
-    font-size: 0.82rem;
+    font-size: 0.78rem;
     color: var(--text-secondary);
-    margin: 1rem 0 0;
+    margin: 0.9rem 0 0;
 }
 
 @media (max-width: 768px) {
     .about-donate-card {
-        max-width: 420px;
+        max-width: 360px;
+        padding: 1.15rem 1rem;
     }
 
     .about-donate-grid {
         grid-template-columns: 1fr;
-    }
-
-    .about-donate-item {
-        min-height: auto;
+        gap: 0.9rem;
     }
 
     .about-donate-img {
-        max-width: 300px;
+        max-width: 220px;
         max-height: none;
     }
 }

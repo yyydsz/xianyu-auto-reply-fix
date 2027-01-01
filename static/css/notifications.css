@@ -1,83 +1,118 @@
 /* ================================
-   【通知渠道菜单】卡片样式
+   【通知渠道菜单】紧凑扁平磁贴网格
    ================================ */
+.channel-type-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(182px, 1fr));
+  gap: 0.6rem;
+}
+
 .channel-type-card {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 54px;
+  padding: 0.58rem 0.78rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--card-bg);
+  color: var(--text-color);
   cursor: pointer;
-  transition: all 0.3s ease;
-  border: 2px solid transparent;
-  min-height: 180px; /* 设置最小高度，让卡片更紧凑 */
-}
-
-.channel-type-card .card-body {
-  padding: 1rem; /* 减少内边距 */
-}
-
-.channel-type-card .channel-icon {
-  transition: transform 0.3s ease;
-  margin-bottom: 0.75rem !important; /* 减少图标下方间距 */
-}
-
-.channel-type-card .channel-icon i {
-  font-size: 2.2rem !important; /* 减小图标大小 */
-}
-
-.channel-type-card .card-title {
-  font-size: 1.1rem; /* 减小标题字体 */
-  margin-bottom: 0.5rem;
-}
-
-.channel-type-card .card-text {
-  font-size: 0.85rem; /* 减小描述文字 */
-  margin-bottom: 0.75rem;
-}
-
-.channel-type-card .btn {
-  transition: all 0.3s ease;
-  font-size: 0.85rem; /* 减小按钮文字 */
-  padding: 0.375rem 0.75rem; /* 减小按钮内边距 */
+  text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+  box-shadow: none;
 }
 
 .channel-type-card:hover {
-  transform: translateY(-3px); /* 减少悬停位移 */
-  box-shadow: 0 6px 20px rgba(0,0,0,0.12);
-  border-color: var(--bs-primary);
+  border-color: color-mix(in srgb, var(--primary-color) 48%, var(--border-color));
+  background: var(--surface-subtle);
+  transform: none;
+  box-shadow: none;
 }
 
-.channel-type-card:hover .channel-icon {
-  transform: scale(1.05); /* 减少悬停缩放 */
+.channel-type-card:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--primary-color) 45%, transparent);
+  outline-offset: 1px;
 }
 
-.channel-type-card:hover .btn {
-  transform: scale(1.02); /* 减少按钮悬停缩放 */
+.channel-type-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  flex-shrink: 0;
+  font-size: 1rem;
 }
 
-/* 响应式调整 */
-@media (max-width: 768px) {
+.channel-type-body {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.08rem;
+}
+
+.channel-type-title {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-color);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.channel-type-desc {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.channel-type-plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  color: var(--text-tertiary);
+  font-size: 0.9rem;
+  flex-shrink: 0;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.channel-type-card:hover .channel-type-plus {
+  color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 10%, transparent);
+}
+
+[data-theme="dark"] .channel-type-card {
+  background: var(--card-bg);
+  border-color: var(--border-color);
+}
+
+[data-theme="dark"] .channel-type-card:hover {
+  background: var(--surface-subtle);
+  border-color: color-mix(in srgb, var(--primary-color) 52%, var(--border-color));
+}
+
+[data-theme="dark"] .channel-type-icon {
+  background: var(--surface-subtle);
+}
+
+@media (max-width: 576px) {
+  .channel-type-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 0.5rem;
+  }
+
   .channel-type-card {
-    margin-bottom: 10px;
-    min-height: 160px; /* 移动端稍微减小高度 */
-  }
-
-  .channel-type-card .card-body {
-    padding: 0.75rem; /* 移动端减少内边距 */
-  }
-
-  .channel-type-card .channel-icon i {
-    font-size: 2rem !important; /* 移动端图标更小 */
-  }
-
-  .channel-type-card .card-title {
-    font-size: 1rem; /* 移动端标题更小 */
-  }
-
-  .channel-type-card .card-text {
-    font-size: 0.8rem; /* 移动端描述文字更小 */
-  }
-}
-
-/* 大屏幕优化 */
-@media (min-width: 1400px) {
-  .channel-type-card {
-    min-height: 200px; /* 大屏幕稍微增加高度 */
+    padding: 0.52rem 0.68rem;
   }
 }

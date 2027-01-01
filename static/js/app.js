@@ -429,6 +429,9 @@ function applyDarkMode(mode) {
     if (typeof refreshPublishManageChartsTheme === 'function') {
         refreshPublishManageChartsTheme();
     }
+    if (typeof refreshSalesChartTheme === 'function') {
+        refreshSalesChartTheme();
+    }
 }
 
 // 切换暗色模式（三态切换：light → dark → auto）
@@ -1160,105 +1163,103 @@ function renderDashboardAccountCard(account) {
     const autoCommentEnabled = Boolean(account.auto_comment);
     const hasCredentials = Boolean(account.username) && Boolean(account.has_password);
     const hasPartialCredentials = !hasCredentials && (Boolean(account.username) || Boolean(account.has_password));
-    const pauseDuration = account.pause_duration === 0 ? '不暂停' : `${account.pause_duration || 10} 分钟`;
+    const pauseDuration = account.pause_duration === 0 ? '不暂停' : `${account.pause_duration || 10}分钟`;
     const polishSchedule = account.polishSchedule;
     const remarkText = account.remark || '';
     const statusNoteText = String(account.status_note || '').trim();
 
-    let replyModeText = '未开启';
+    let replyModeText = '未开';
     let replyModeTone = 'off';
     if (aiReplyEnabled && defaultReplyEnabled) {
-        replyModeText = 'AI + 默认';
+        replyModeText = 'AI+默认';
         replyModeTone = 'info';
     } else if (aiReplyEnabled) {
-        replyModeText = 'AI 回复';
+        replyModeText = 'AI';
         replyModeTone = 'info';
     } else if (defaultReplyEnabled) {
-        replyModeText = '默认回复';
+        replyModeText = '默认';
         replyModeTone = 'on';
     }
 
-    let polishScheduleMetricText = '未设置';
+    let polishScheduleMetricText = '未设';
     let polishScheduleTone = 'off';
     if (polishSchedule) {
+        const displayHour = formatPolishScheduleHour(polishSchedule.delay_minutes ?? polishSchedule.run_hour);
         if (polishSchedule.enabled) {
-            const displayHour = formatPolishScheduleHour(polishSchedule.delay_minutes ?? polishSchedule.run_hour);
             polishScheduleMetricText = `${displayHour}`;
             polishScheduleTone = 'info';
         } else {
-            const displayHour = formatPolishScheduleHour(polishSchedule.delay_minutes ?? polishSchedule.run_hour);
-            polishScheduleMetricText = `${displayHour} 未开`;
+            polishScheduleMetricText = `${displayHour}(关)`;
             polishScheduleTone = 'warn';
         }
-    } else if (isEnabled) {
-        polishScheduleMetricText = '未设置';
-        polishScheduleTone = 'off';
     }
 
-    const metrics = [
-        renderDashboardAccountMetric('关键词', keywordCount > 0 ? `${keywordCount} 个` : '未配置', keywordCount > 0 ? 'on' : 'off'),
-        renderDashboardAccountMetric('回复模式', replyModeText, replyModeTone),
-        renderDashboardAccountMetric('定时擦亮', polishScheduleMetricText, polishScheduleTone)
-    ].join('');
-    const runtimeSnapshot = renderDashboardAccountRuntimeSnapshot(account.runtime_status);
-    const manualInterventionAlert = buildManualInterventionAlert(statusNoteText, account.runtime_status, { compact: true });
+    const runtimeStatus = account.runtime_status || {};
+    const connectionState = runtimeStatus.connection_state || 'not_running';
+    const keepaliveDisplayStatus = runtimeStatus.session_keepalive_display_status || runtimeStatus.session_keepalive_status || '';
+    const tokenStatus = runtimeStatus.token_refresh_status || '';
+    const messageStreamDisplay = getMessageStreamRuntimeDisplay(runtimeStatus);
+    const messageStreamStatus = messageStreamDisplay.status;
 
-    const secondarySummary = [
-        {
-            label: '关键词',
-            icon: 'chat-left-text-fill',
-            tone: keywordCount > 0 ? 'on' : 'off'
-        },
-        {
-            label: '自动发货',
-            icon: 'lightning-charge-fill',
-            tone: autoConfirmEnabled ? 'on' : 'off'
-        },
-        {
-            label: '自动好评',
-            icon: 'chat-heart-fill',
-            tone: autoCommentEnabled ? 'on' : 'off'
-        },
-        {
-            label: '账密',
-            icon: hasPartialCredentials ? 'exclamation-triangle-fill' : 'shield-lock-fill',
-            tone: hasCredentials ? 'info' : (hasPartialCredentials ? 'warn' : 'off')
-        },
-        {
-            label: '暂停',
-            value: pauseDuration,
-            icon: 'clock-history',
-            tone: 'neutral'
-        }
-    ].map(({ label, value = '', icon, tone }) => `
-        <span class="dashboard-account-secondary-pill is-${tone}">
-            <i class="bi bi-${icon} dashboard-account-secondary-pill-icon"></i>
-            <span class="dashboard-account-secondary-pill-label">${escapeHtml(label)}</span>
-            ${value ? `<span class="dashboard-account-secondary-pill-value">${escapeHtml(value)}</span>` : ''}
-        </span>
-    `).join('');
+    const runningHealthy = isRuntimeStatusHealthy(runtimeStatus);
+    const summaryText = !runtimeStatus.running
+        ? '未运行'
+        : (runningHealthy ? '运行正常' : '部分异常');
+    const summaryTone = !runtimeStatus.running
+        ? 'secondary'
+        : (runningHealthy ? 'success' : 'warning');
+
+    const signalItems = [
+        { label: '连接', text: getAboutStatusText('connection', connectionState) || '未运行', tone: getAboutStatusVariant('connection', connectionState) },
+        { label: '保活', text: keepaliveDisplayStatus ? (getAboutStatusText('keepalive', keepaliveDisplayStatus) || keepaliveDisplayStatus) : (runtimeStatus.running ? '未执行' : '未运行'), tone: keepaliveDisplayStatus ? getAboutStatusVariant('keepalive', keepaliveDisplayStatus) : 'secondary' },
+        { label: 'Token', text: tokenStatus ? (getAboutStatusText('token', tokenStatus) || tokenStatus) : (runtimeStatus.running ? '未刷新' : '未运行'), tone: tokenStatus ? getAboutStatusVariant('token', tokenStatus) : 'secondary' },
+        { label: '消息流', text: messageStreamStatus ? (getAboutStatusText('stream', messageStreamStatus) || messageStreamStatus) : (runtimeStatus.running ? '观察中' : '未运行'), tone: messageStreamStatus ? getAboutStatusVariant('stream', messageStreamStatus) : 'secondary' }
+    ];
+
+    const signalsMarkup = signalItems.map(item => {
+        const detailText = `${item.label}: ${item.text}`;
+        return `
+            <span class="dashboard-account-runtime-signal is-${item.tone}" title="${escapeHtml(detailText)}" aria-label="${escapeHtml(detailText)}">
+                <span class="dashboard-account-runtime-signal-dot" aria-hidden="true"></span>
+                <span>${escapeHtml(item.label)}</span>
+            </span>
+        `;
+    }).join('');
+
+    const credLabel = hasCredentials ? '已配' : (hasPartialCredentials ? '不全' : '未配');
+    const credTone = hasCredentials ? 'info' : (hasPartialCredentials ? 'warn' : 'off');
+    const manualInterventionAlert = buildManualInterventionAlert(statusNoteText, account.runtime_status, { compact: true });
 
     return `
         <div class="dashboard-account-card ${isEnabled ? '' : 'is-disabled'}" data-account-id="${escapeHtml(account.id)}" role="button" tabindex="0" onclick="openAccountManagement(this.dataset.accountId)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openAccountManagement(this.dataset.accountId);}">
-            <div class="dashboard-account-card-head">
-                <div class="dashboard-account-card-main">
-                    <div class="dashboard-account-card-title">
-                        <div class="dashboard-account-card-id">${escapeHtml(account.id)}</div>
-                        ${remarkText ? `<span class="dashboard-account-card-remark-badge">${escapeHtml(remarkText)}</span>` : ''}
-                    </div>
-                    <div class="dashboard-account-secondary">${secondarySummary}</div>
-                </div>
-                <div class="dashboard-account-card-side">
-                    <span class="dashboard-account-status ${isEnabled ? 'is-enabled' : 'is-disabled'}">
-                        <i class="bi bi-${isEnabled ? 'check-circle-fill' : 'pause-circle-fill'}"></i>
-                        ${isEnabled ? '启用中' : '已禁用'}
-                    </span>
+            <div class="dashboard-account-row-top">
+                <div class="dashboard-account-row-identity">
+                    <span class="dashboard-account-state-dot ${isEnabled ? 'is-enabled' : ''}" aria-hidden="true"></span>
+                    <span class="dashboard-account-card-id">${escapeHtml(account.id)}</span>
+                    ${remarkText ? `<span class="dashboard-account-card-remark-badge">${escapeHtml(remarkText)}</span>` : ''}
                     ${renderStatusNoteBadge(statusNoteText, 'dashboard-account-status-note')}
                 </div>
+                <div class="dashboard-account-row-side">
+                    <span class="dashboard-account-runtime-summary is-${summaryTone}">
+                        <span class="dashboard-account-runtime-summary-dot" aria-hidden="true"></span>
+                        <span>${escapeHtml(summaryText)}</span>
+                    </span>
+                    <i class="bi bi-chevron-right dashboard-account-row-chevron" aria-hidden="true"></i>
+                </div>
             </div>
-            ${manualInterventionAlert}
-            <div class="dashboard-account-main-metrics">${metrics}</div>
-            ${runtimeSnapshot}
+            <div class="dashboard-account-row-bottom">
+                <div class="dashboard-account-inline-meta">
+                    <span class="dashboard-account-meta-item ${keywordCount > 0 ? 'is-on' : 'is-off'}">关键词 <strong>${keywordCount}</strong></span>
+                    <span class="dashboard-account-meta-item is-${replyModeTone}">回复 <strong>${escapeHtml(replyModeText)}</strong></span>
+                    <span class="dashboard-account-meta-item is-${polishScheduleTone}">擦亮 <strong>${escapeHtml(polishScheduleMetricText)}</strong></span>
+                    <span class="dashboard-account-meta-item ${autoConfirmEnabled ? 'is-on' : 'is-off'}">发货 <strong>${autoConfirmEnabled ? '开' : '关'}</strong></span>
+                    <span class="dashboard-account-meta-item ${autoCommentEnabled ? 'is-on' : 'is-off'}">好评 <strong>${autoCommentEnabled ? '开' : '关'}</strong></span>
+                    <span class="dashboard-account-meta-item is-${credTone}">账密 <strong>${credLabel}</strong></span>
+                    <span class="dashboard-account-meta-item">暂停 <strong>${escapeHtml(pauseDuration)}</strong></span>
+                </div>
+                <div class="dashboard-account-runtime-signals" aria-label="账号运行态快照">${signalsMarkup}</div>
+            </div>
+            ${manualInterventionAlert ? `<div class="mt-2">${manualInterventionAlert}</div>` : ''}
         </div>
     `;
 }
@@ -1805,31 +1806,95 @@ function toggleDateRangePicker() {
     updateChartButtonState(currentChartPeriod || 'week');
 }
 
+// 获取图表主题配色（适配自定义主题色与亮/暗模式）
+function getChartThemeTokens() {
+    const styles = getComputedStyle(document.documentElement);
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const primary = (styles.getPropertyValue('--primary-color') || '#4f46e5').trim() || '#4f46e5';
+    const textSecondary = (styles.getPropertyValue('--text-secondary') || (isDark ? '#8b98ad' : '#64748b')).trim();
+    const borderSubtle = (styles.getPropertyValue('--border-subtle') || (isDark ? '#1a212e' : '#eff1f5')).trim();
+    const cardBg = (styles.getPropertyValue('--card-bg') || (isDark ? '#12161f' : '#ffffff')).trim();
+    const textColor = (styles.getPropertyValue('--text-color') || (isDark ? '#edf2f7' : '#111827')).trim();
+    const borderColor = (styles.getPropertyValue('--border-color') || (isDark ? '#1f2735' : '#e5e7eb')).trim();
+    return { isDark, primary, textSecondary, borderSubtle, cardBg, textColor, borderColor };
+}
+
+function hexToRgba(hex, alpha) {
+    if (!hex || typeof hex !== 'string') return `rgba(79, 70, 229, ${alpha})`;
+    const clean = hex.trim().replace('#', '');
+    if (clean.length === 3) {
+        const r = parseInt(clean[0] + clean[0], 16);
+        const g = parseInt(clean[1] + clean[1], 16);
+        const b = parseInt(clean[2] + clean[2], 16);
+        if ([r, g, b].every(Number.isFinite)) return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    } else if (clean.length === 6) {
+        const r = parseInt(clean.slice(0, 2), 16);
+        const g = parseInt(clean.slice(2, 4), 16);
+        const b = parseInt(clean.slice(4, 6), 16);
+        if ([r, g, b].every(Number.isFinite)) return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+    return `rgba(79, 70, 229, ${alpha})`;
+}
+
+function buildSalesChartGradient(ctx, primary, isDark) {
+    const gradient = ctx.createLinearGradient(0, 0, 0, 230);
+    gradient.addColorStop(0, hexToRgba(primary, isDark ? 0.22 : 0.14));
+    gradient.addColorStop(1, hexToRgba(primary, 0.0));
+    return gradient;
+}
+
+function refreshSalesChartTheme() {
+    if (!salesChartInstance || !salesChartInstance.ctx) return;
+    const tokens = getChartThemeTokens();
+    const dataset = salesChartInstance.data && salesChartInstance.data.datasets && salesChartInstance.data.datasets[0];
+    if (dataset) {
+        dataset.borderColor = tokens.primary;
+        dataset.backgroundColor = buildSalesChartGradient(salesChartInstance.ctx, tokens.primary, tokens.isDark);
+        dataset.pointBackgroundColor = tokens.primary;
+        dataset.pointBorderColor = tokens.cardBg;
+        dataset.pointHoverBackgroundColor = tokens.primary;
+        dataset.pointHoverBorderColor = tokens.cardBg;
+    }
+    const opts = salesChartInstance.options || {};
+    if (opts.plugins && opts.plugins.tooltip) {
+        opts.plugins.tooltip.backgroundColor = tokens.isDark ? '#1e2433' : '#0f172a';
+        opts.plugins.tooltip.borderColor = tokens.borderColor;
+    }
+    if (opts.scales && opts.scales.x && opts.scales.x.ticks) {
+        opts.scales.x.ticks.color = tokens.textSecondary;
+    }
+    if (opts.scales && opts.scales.y) {
+        if (opts.scales.y.ticks) opts.scales.y.ticks.color = tokens.textSecondary;
+        if (opts.scales.y.grid) opts.scales.y.grid.color = tokens.borderSubtle;
+    }
+    salesChartInstance.update('none');
+}
+
 // 渲染销售额图表
 function renderSalesChart(salesData, period) {
     const ctx = document.getElementById('salesChart').getContext('2d');
-    
+    const tokens = getChartThemeTokens();
+
     // 准备数据
     const labels = salesData.map(item => item.date);
     const data = salesData.map(item => item.amount);
 
-    // 创建渐变填充
-    const gradient = ctx.createLinearGradient(0, 0, 0, 300);
-    gradient.addColorStop(0, 'rgba(0, 123, 255, 0.3)');
-    gradient.addColorStop(0.5, 'rgba(0, 123, 255, 0.15)');
-    gradient.addColorStop(1, 'rgba(0, 123, 255, 0.02)');
+    // 极简渐变填充
+    const gradient = buildSalesChartGradient(ctx, tokens.primary, tokens.isDark);
 
     // 如果图表已存在，使用平滑更新
     if (salesChartInstance) {
-        // 使用动画更新数据
+        const ds = salesChartInstance.data.datasets[0];
         salesChartInstance.data.labels = labels;
-        salesChartInstance.data.datasets[0].data = data;
-        salesChartInstance.data.datasets[0].backgroundColor = gradient;
-        
-        // 更新标题
+        ds.data = data;
+        ds.borderColor = tokens.primary;
+        ds.backgroundColor = gradient;
+        ds.pointBackgroundColor = tokens.primary;
+        ds.pointBorderColor = tokens.cardBg;
         salesChartInstance.options.plugins.title.text = getChartTitle(period);
-        
-        // 平滑过渡更新
+        salesChartInstance.options.scales.x.ticks.color = tokens.textSecondary;
+        salesChartInstance.options.scales.y.ticks.color = tokens.textSecondary;
+        salesChartInstance.options.scales.y.grid.color = tokens.borderSubtle;
         salesChartInstance.update('active');
         return;
     }
@@ -1842,36 +1907,29 @@ function renderSalesChart(salesData, period) {
             datasets: [{
                 label: '销售额',
                 data: data,
-                borderColor: '#007bff',
+                borderColor: tokens.primary,
                 backgroundColor: gradient,
-                borderWidth: 3,
-                tension: 0.4,
+                borderWidth: 2,
+                tension: 0.35,
                 cubicInterpolationMode: 'monotone',
                 fill: true,
-                pointBackgroundColor: '#007bff',
-                pointBorderColor: '#fff',
-                pointBorderWidth: 2,
-                pointRadius: 5,
-                pointHoverRadius: 7,
-                pointHoverBackgroundColor: '#0056b3',
-                pointHoverBorderColor: '#fff',
-                pointHoverBorderWidth: 3
+                pointBackgroundColor: tokens.primary,
+                pointBorderColor: tokens.cardBg,
+                pointBorderWidth: 1.5,
+                pointRadius: 0,
+                pointHoverRadius: 4,
+                pointHitRadius: 12,
+                pointHoverBackgroundColor: tokens.primary,
+                pointHoverBorderColor: tokens.cardBg,
+                pointHoverBorderWidth: 2
             }]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
             animation: {
-                duration: 750,
-                easing: 'easeInOutQuart'
-            },
-            transitions: {
-                active: {
-                    animation: {
-                        duration: 750,
-                        easing: 'easeInOutQuart'
-                    }
-                }
+                duration: 450,
+                easing: 'easeOutQuart'
             },
             interaction: {
                 mode: 'index',
@@ -1879,26 +1937,19 @@ function renderSalesChart(salesData, period) {
             },
             plugins: {
                 legend: {
-                    position: 'top',
-                    labels: {
-                        usePointStyle: true,
-                        padding: 15,
-                        font: {
-                            size: 13,
-                            weight: '500'
-                        }
-                    }
+                    display: false
                 },
                 tooltip: {
                     mode: 'index',
                     intersect: false,
-                    backgroundColor: 'rgba(0, 0, 0, 0.8)',
-                    titleColor: '#fff',
-                    bodyColor: '#fff',
-                    borderColor: '#007bff',
+                    backgroundColor: tokens.isDark ? '#1e2433' : '#0f172a',
+                    titleColor: '#f8fafc',
+                    bodyColor: '#f8fafc',
+                    borderColor: tokens.borderColor,
                     borderWidth: 1,
-                    padding: 12,
-                    displayColors: true,
+                    padding: 10,
+                    cornerRadius: 8,
+                    displayColors: false,
                     callbacks: {
                         label: function(context) {
                             return `销售额: ￥${context.parsed.y.toFixed(2)}`;
@@ -1906,32 +1957,23 @@ function renderSalesChart(salesData, period) {
                     }
                 },
                 title: {
-                    display: true,
-                    text: getChartTitle(period),
-                    font: {
-                        size: 16,
-                        weight: '600'
-                    },
-                    padding: {
-                        bottom: 15
-                    }
+                    display: false,
+                    text: getChartTitle(period)
                 }
             },
             scales: {
                 x: {
                     display: true,
-                    title: {
-                        display: true,
-                        text: '日期',
-                        font: {
-                            size: 12,
-                            weight: '500'
-                        }
+                    border: {
+                        display: false
                     },
                     grid: {
                         display: false
                     },
                     ticks: {
+                        color: tokens.textSecondary,
+                        maxRotation: 0,
+                        autoSkipPadding: 14,
                         font: {
                             size: 11
                         }
@@ -1939,20 +1981,16 @@ function renderSalesChart(salesData, period) {
                 },
                 y: {
                     display: true,
-                    title: {
-                        display: true,
-                        text: '销售额 (￥)',
-                        font: {
-                            size: 12,
-                            weight: '500'
-                        }
-                    },
                     beginAtZero: true,
+                    border: {
+                        display: false
+                    },
                     grid: {
-                        color: 'rgba(0, 0, 0, 0.05)',
-                        drawBorder: false
+                        color: tokens.borderSubtle
                     },
                     ticks: {
+                        color: tokens.textSecondary,
+                        maxTicksLimit: 5,
                         callback: function(value) {
                             return '￥' + value;
                         },
@@ -12811,6 +12849,12 @@ function applyThemeColor(color) {
 
     // 缓存主题色，供页面首次渲染前预应用，避免刷新闪回默认蓝色
     localStorage.setItem('themeColor', color);
+    if (typeof refreshSalesChartTheme === 'function') {
+        refreshSalesChartTheme();
+    }
+    if (typeof refreshPublishManageChartsTheme === 'function') {
+        refreshPublishManageChartsTheme();
+    }
 }
 
 // 调整颜色亮度
@@ -22118,7 +22162,7 @@ async function loadUsers() {
             loadingDiv.style.display = 'none';
 
             if (data.users && data.users.length > 0) {
-                usersListDiv.style.display = 'block';
+                usersListDiv.style.display = '';
                 displayUsers(data.users);
             } else {
                 noUsersDiv.style.display = 'block';
@@ -27463,19 +27507,19 @@ function renderPmCharts(data) {
     if (chartsArea) chartsArea.style.display = '';
     if (emptyHint) emptyHint.style.display = 'none';
 
-    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-    const axisTextColor = isDark ? '#cbd5e1' : '#475569';
-    const gridColor = isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(148, 163, 184, 0.22)';
+    const tokens = getChartThemeTokens();
+    const axisTextColor = tokens.textSecondary;
+    const gridColor = tokens.borderSubtle;
 
     const labels = (data.by_account || []).map(x => x.account_id || '-');
     const counts = (data.by_account || []).map(x => Number(x.count) || 0);
     const statusLabels = (data.by_status || []).map(x => pmStatusText(x.status));
     const statusColorMap = {
-        success: '#198754',
-        failed: '#dc3545',
-        pending: '#6c757d',
+        success: '#10b981',
+        failed: '#ef4444',
+        pending: '#94a3b8',
         publishing: '#f59e0b',
-        pending_retry: '#0dcaf0'
+        pending_retry: '#0ea5e9'
     };
     const statusColors = (data.by_status || []).map(x => statusColorMap[x.status] || '#64748b');
     const statusCounts = (data.by_status || []).map(x => Number(x.count) || 0);
@@ -27483,8 +27527,17 @@ function renderPmCharts(data) {
     const dateCounts = (data.by_date || []).map(x => Number(x.count) || 0);
 
     const cartesianScales = {
-        x: { ticks: { color: axisTextColor }, grid: { color: gridColor } },
-        y: { beginAtZero: true, ticks: { color: axisTextColor, precision: 0 }, grid: { color: gridColor } }
+        x: {
+            border: { display: false },
+            ticks: { color: axisTextColor, font: { size: 11 } },
+            grid: { display: false }
+        },
+        y: {
+            beginAtZero: true,
+            border: { display: false },
+            ticks: { color: axisTextColor, precision: 0, maxTicksLimit: 5, font: { size: 11 } },
+            grid: { color: gridColor }
+        }
     };
 
     const accountStatus = data.by_account_status || {};
@@ -27501,7 +27554,7 @@ function renderPmCharts(data) {
             backgroundColor: statusColorMap[s] || '#64748b',
             borderRadius: 4,
         }))
-        : [{ label: '发布量', data: counts, backgroundColor: 'rgba(79, 70, 229, 0.72)', borderRadius: 6 }];
+        : [{ label: '发布量', data: counts, backgroundColor: hexToRgba(tokens.primary, 0.78), borderRadius: 4 }];
 
     if (pmAccountChart) pmAccountChart.destroy();
     const acEl = document.getElementById('pmAccountChart');
@@ -27513,7 +27566,7 @@ function renderPmCharts(data) {
                 responsive: true,
                 maintainAspectRatio: false,
                 scales: cartesianScales,
-                plugins: { legend: { labels: { color: axisTextColor } } }
+                plugins: { legend: { labels: { color: axisTextColor, boxWidth: 10, font: { size: 11 } } } }
             }
         });
     }
@@ -27522,11 +27575,20 @@ function renderPmCharts(data) {
     if (stEl) {
         pmStatusChart = new Chart(stEl, {
             type: 'doughnut',
-            data: { labels: statusLabels, datasets: [{ data: statusCounts, backgroundColor: statusColors, borderWidth: isDark ? 0 : 1 }] },
+            data: {
+                labels: statusLabels,
+                datasets: [{
+                    data: statusCounts,
+                    backgroundColor: statusColors,
+                    borderWidth: tokens.isDark ? 0 : 1,
+                    borderColor: tokens.cardBg
+                }]
+            },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: { legend: { labels: { color: axisTextColor } } }
+                cutout: '66%',
+                plugins: { legend: { position: 'bottom', labels: { color: axisTextColor, boxWidth: 10, padding: 10, font: { size: 11 } } } }
             }
         });
     }
@@ -27536,24 +27598,31 @@ function renderPmCharts(data) {
     Object.values(accountDate).forEach(days => Object.keys(days).forEach(day => dateSet.add(day)));
     (data.by_date || []).forEach(x => dateSet.add(x.date));
     const allDates = Array.from(dateSet).sort();
-    const linePalette = ['#4f46e5', '#0d9488', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#65a30d', '#db2777', '#2563eb', '#ca8a04'];
+    const linePalette = [tokens.primary, '#0d9488', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#65a30d', '#db2777', '#2563eb', '#ca8a04'];
     const accountDateDatasets = trendAccountIds.length
         ? trendAccountIds.map((id, i) => ({
             label: id,
             data: allDates.map(d => Number((accountDate[id] || {})[d]) || 0),
             borderColor: linePalette[i % linePalette.length],
             backgroundColor: linePalette[i % linePalette.length],
+            borderWidth: 2,
             fill: false,
-            tension: 0.25,
-            pointRadius: 2,
+            tension: 0.3,
+            pointRadius: 0,
+            pointHoverRadius: 4,
+            pointHitRadius: 10,
         }))
         : [{
             label: '发布量',
             data: dateCounts,
-            borderColor: '#4f46e5',
-            backgroundColor: 'rgba(79, 70, 229, 0.14)',
+            borderColor: tokens.primary,
+            backgroundColor: hexToRgba(tokens.primary, tokens.isDark ? 0.18 : 0.12),
+            borderWidth: 2,
             fill: true,
-            tension: 0.25,
+            tension: 0.3,
+            pointRadius: 0,
+            pointHoverRadius: 4,
+            pointHitRadius: 10,
         }];
 
     if (pmTrendChart) pmTrendChart.destroy();
@@ -27565,8 +27634,9 @@ function renderPmCharts(data) {
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
                 scales: cartesianScales,
-                plugins: { legend: { labels: { color: axisTextColor } } }
+                plugins: { legend: { labels: { color: axisTextColor, boxWidth: 10, font: { size: 11 } } } }
             }
         });
     }
